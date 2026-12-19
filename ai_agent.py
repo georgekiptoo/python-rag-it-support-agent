@@ -1,9 +1,14 @@
 import os
 from groq import Groq
+from sentence_transformers import SentenceTransformer
+from sentence_transformers.util import cos_sim
 
 client = Groq(
     api_key=os.environ.get("GROQ_API_KEY")
 )
+
+embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
+print("Embedding model loaded successfully!")
 
 knowledge_base = [
     "HTTP 500 indicates an internal server error. Check application logs.",
@@ -12,7 +17,24 @@ knowledge_base = [
     "HTTP 404 means the requested resource could not be found.",
     "If a server is unavailable, check its network connection and service status."
 ]
-def search_documentation(question="Why is my API returning HTTP 500?"):
+
+document_embeddings = embedding_model.encode(knowledge_base)
+def semantic_search(question):
+
+    question_embedding = embedding_model.encode(question)
+
+    similarities = cos_sim(question_embedding, document_embeddings)
+
+    best_match_index = similarities.argmax().item()
+
+    return [knowledge_base[best_match_index]]
+
+
+print("\nDocument embeddings generated!")
+print("Shape:", document_embeddings.shape)
+
+
+def search_documentation(question):
     print("Searching technical documentation...")
 
     results = []
@@ -65,7 +87,10 @@ Documentation:
 User question:
 {question}
 
-Answer using the documentation. Do not invent information.
+Use only information explicitly supported by the documentation.
+Do not assume that two reported issues are related.
+If the documentation does not establish a connection, say so clearly.
+If information is missing, state that it is unknown.
 """
 
     return prompt
@@ -83,31 +108,11 @@ def generate_ai_response(prompt):
     return response.choices[0].message.content
 
 
-# tests
-question = "Why is my API returning HTTP 500?"
-result = search_documentation(question)
-
-prompt = build_prompt(question, result)
-
-print("\n--- AUGMENTED PROMPT ---")
-print(prompt)
-
-ai_answer = generate_ai_response(prompt)
-
-print("\n--- AI GENERATED ANSWER ---")
-print(ai_answer)
-
-print("\nRelevant documents:")
-for document in result:
-    print("-", document)
-
 
 def check_api_status():
     print("Checking API status...")
     return "API status: Operational, but recent database connection errors were detected."
 
-api_result = check_api_status()
-print(api_result)
 
 def choose_next_action(observations):
 
@@ -121,15 +126,13 @@ def choose_next_action(observations):
 
 observations = {}
 
-action = choose_next_action(observations)
+question = input("\nEnter your IT support question: ")
 
-print(action)
 
 tools = {
-    "search_documentation": search_documentation,
+    "search_documentation": semantic_search,
     "check_api_status": check_api_status
 }
-
 allowed_tools = [
     "search_documentation",
     "check_api_status"
@@ -145,8 +148,6 @@ if test_action not in allowed_tools:
 total_tool_calls = 0
 successful_calls = 0
 failed_calls = 0
-
-observations = {}
 
 max_steps = 5
 
@@ -168,7 +169,10 @@ for step in range(max_steps):
     total_tool_calls += 1
 
     try:
-        result = tools[action]()
+        if action == "search_documentation":
+           result = tools[action](question)
+        else:
+            result = tools[action]()
         successful_calls += 1
 
     except Exception as error:
@@ -206,7 +210,7 @@ def generate_user_response(observations):
     print("\n--- IT SUPPORT REPORT ---")
 
     print("\nProblem:")
-    print("The API is experiencing HTTP 500 errors.")
+    print(question)
 
     print("\nFindings:")
     print(observations["documentation"])
@@ -218,4 +222,5 @@ def generate_user_response(observations):
     print("\nNote:")
     print("This is a preliminary diagnosis. Further investigation is required.")
 
-generate_user_response(observations)
+if __name__ == "__main__":
+    generate_user_response(observations)
