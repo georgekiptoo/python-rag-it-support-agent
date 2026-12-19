@@ -1,8 +1,10 @@
 import os
+import requests
 from groq import Groq
 from sentence_transformers import SentenceTransformer
 from sentence_transformers.util import cos_sim
 
+MODEL_PROVIDER = "cloud"
 
 embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
 print("Embedding model loaded successfully!")
@@ -115,6 +117,30 @@ def generate_ai_response(prompt):
 
     return response.choices[0].message.content
 
+def generate_local_response(prompt):
+
+    url = "http://localhost:11434/api/generate"
+
+    data = {
+        "model": "qwen2.5:1.5b",
+        "prompt": prompt,
+        "stream": False
+    }
+
+    response = requests.post(url, json=data)
+
+    result = response.json()
+
+    return result["response"]
+
+def select_model(prompt):
+    if MODEL_PROVIDER == "local":
+        return generate_local_response(prompt)
+    elif MODEL_PROVIDER == "cloud":
+        return generate_ai_response(prompt)
+    else:
+        raise ValueError("Invalid model provider")
+
 
 def check_api_status():
     print("Checking API status...")
@@ -211,7 +237,7 @@ if __name__ == "__main__":
         prompt = build_prompt(question, observations["documentation"])
         prompt += f"\nAdditional findings:\n{observations['api_status']}"
 
-        ai_answer = generate_ai_response(prompt)
+        ai_answer = select_model(prompt)
 
         print("\n--- COMPLETE AI DIAGNOSIS ---")
         print(ai_answer)
