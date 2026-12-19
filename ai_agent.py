@@ -3,9 +3,6 @@ from groq import Groq
 from sentence_transformers import SentenceTransformer
 from sentence_transformers.util import cos_sim
 
-client = Groq(
-    api_key=os.environ.get("GROQ_API_KEY")
-)
 
 embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
 print("Embedding model loaded successfully!")
@@ -19,6 +16,7 @@ knowledge_base = [
 ]
 
 document_embeddings = embedding_model.encode(knowledge_base)
+
 def semantic_search(question):
 
     question_embedding = embedding_model.encode(question)
@@ -27,8 +25,14 @@ def semantic_search(question):
 
     best_match_index = similarities.argmax().item()
 
-    return [knowledge_base[best_match_index]]
+    best_score = similarities[0][best_match_index].item()
 
+    similarity_threshold = 0.30
+
+    if best_score < similarity_threshold:
+        return []
+
+    return [knowledge_base[best_match_index]]
 
 print("\nDocument embeddings generated!")
 print("Shape:", document_embeddings.shape)
@@ -97,6 +101,10 @@ If information is missing, state that it is unknown.
 
 def generate_ai_response(prompt):
 
+    client = Groq(
+        api_key=os.environ.get("GROQ_API_KEY")
+    )
+
     response = client.chat.completions.create(
         model="openai/gpt-oss-20b",
         messages=[
@@ -106,7 +114,6 @@ def generate_ai_response(prompt):
     )
 
     return response.choices[0].message.content
-
 
 
 def check_api_status():
@@ -124,103 +131,104 @@ def choose_next_action(observations):
 
     return "finish"
 
-observations = {}
-
-question = input("\nEnter your IT support question: ")
-
-
-tools = {
-    "search_documentation": semantic_search,
-    "check_api_status": check_api_status
-}
-allowed_tools = [
-    "search_documentation",
-    "check_api_status"
-]
-
-# Security test
-test_action = "delete_database"
-
-if test_action not in allowed_tools:
-    print("\nSECURITY TEST: Unauthorized tool blocked!")
-
-# Initialize monitoring counters
-total_tool_calls = 0
-successful_calls = 0
-failed_calls = 0
-
-max_steps = 5
-
-# Agent execution loop
-for step in range(max_steps):
-
-    action = choose_next_action(observations)
-
-    if action == "finish":
-        print("\nInvestigation complete!")
-        break
-
-    print("\nAgent action:", action)
-
-    if action not in allowed_tools:
-        print("SECURITY ALERT: Unauthorized tool blocked!")
-        break
-
-    total_tool_calls += 1
-
-    try:
-        if action == "search_documentation":
-           result = tools[action](question)
-        else:
-            result = tools[action]()
-        successful_calls += 1
-
-    except Exception as error:
-        failed_calls += 1
-        print("Tool execution failed:", error)
-        break
-
-    if action == "search_documentation":
-        observations["documentation"] = result
-
-    elif action == "check_api_status":
-        observations["api_status"] = result
-
-# Final findings
-print("\nFINAL FINDINGS")
-print(observations)
-
-# Monitoring report
-print("\n--- AGENT MONITORING REPORT ---")
-print("Total tool calls:", total_tool_calls)
-print("Successful calls:", successful_calls)
-print("Failed calls:", failed_calls)
-
-
-def generate_user_response(observations):
-
-    prompt = build_prompt(question, observations["documentation"])
-    prompt += f"\nAdditional findings:\n{observations['api_status']}"
-
-    ai_answer = generate_ai_response(prompt)
-
-    print("\n--- COMPLETE AI DIAGNOSIS ---")
-    print(ai_answer)
-
-    print("\n--- IT SUPPORT REPORT ---")
-
-    print("\nProblem:")
-    print(question)
-
-    print("\nFindings:")
-    print(observations["documentation"])
-    print(observations["api_status"])
-
-    print("\nRecommended action:")
-    print("Check application logs and investigate database connection errors.")
-
-    print("\nNote:")
-    print("This is a preliminary diagnosis. Further investigation is required.")
-
 if __name__ == "__main__":
+
+    observations = {}
+
+    question = input("\nEnter your IT support question: ")
+
+
+    tools = {
+        "search_documentation": semantic_search,
+        "check_api_status": check_api_status
+    }
+    allowed_tools = [
+        "search_documentation",
+        "check_api_status"
+    ]
+
+    # Security test
+    test_action = "delete_database"
+
+    if test_action not in allowed_tools:
+        print("\nSECURITY TEST: Unauthorized tool blocked!")
+
+    # Initialize monitoring counters
+    total_tool_calls = 0
+    successful_calls = 0
+    failed_calls = 0
+
+    max_steps = 5
+
+    # Agent execution loop
+    for step in range(max_steps):
+
+        action = choose_next_action(observations)
+
+        if action == "finish":
+            print("\nInvestigation complete!")
+            break
+
+        print("\nAgent action:", action)
+
+        if action not in allowed_tools:
+            print("SECURITY ALERT: Unauthorized tool blocked!")
+            break
+
+        total_tool_calls += 1
+
+        try:
+            if action == "search_documentation":
+                result = tools[action](question)
+            else:
+                result = tools[action]()
+            successful_calls += 1
+
+        except Exception as error:
+            failed_calls += 1
+            print("Tool execution failed:", error)
+            break
+
+        if action == "search_documentation":
+            observations["documentation"] = result
+
+        elif action == "check_api_status":
+            observations["api_status"] = result
+
+    # Final findings
+    print("\nFINAL FINDINGS")
+    print(observations)
+
+    # Monitoring report
+    print("\n--- AGENT MONITORING REPORT ---")
+    print("Total tool calls:", total_tool_calls)
+    print("Successful calls:", successful_calls)
+    print("Failed calls:", failed_calls)
+
+
+    def generate_user_response(observations):
+
+        prompt = build_prompt(question, observations["documentation"])
+        prompt += f"\nAdditional findings:\n{observations['api_status']}"
+
+        ai_answer = generate_ai_response(prompt)
+
+        print("\n--- COMPLETE AI DIAGNOSIS ---")
+        print(ai_answer)
+
+        print("\n--- IT SUPPORT REPORT ---")
+
+        print("\nProblem:")
+        print(question)
+
+        print("\nFindings:")
+        print(observations["documentation"])
+        print(observations["api_status"])
+
+        print("\nRecommended action:")
+        print("Check application logs and investigate database connection errors.")
+
+        print("\nNote:")
+        print("This is a preliminary diagnosis. Further investigation is required.")
+
     generate_user_response(observations)
