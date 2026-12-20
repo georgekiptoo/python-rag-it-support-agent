@@ -1,11 +1,14 @@
 import os
+import requests
+import time
 from groq import Groq
 from sentence_transformers import SentenceTransformer
 from sentence_transformers.util import cos_sim
+from telemetry import measure_response_time, record_response_time, model_metrics
 
-client = Groq(
-    api_key=os.environ.get("GROQ_API_KEY")
-)
+
+
+MODEL_PROVIDER = "local"
 
 embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
 print("Embedding model loaded successfully!")
@@ -19,15 +22,27 @@ knowledge_base = [
 ]
 
 document_embeddings = embedding_model.encode(knowledge_base)
+
 def semantic_search(question):
 
     question_embedding = embedding_model.encode(question)
 
     similarities = cos_sim(question_embedding, document_embeddings)
 
-    best_match_index = similarities.argmax().item()
 
-    return [knowledge_base[best_match_index]]
+
+    similarity_threshold = 0.60
+
+    top_results = similarities[0].topk(k=3)
+
+    retrieved_documents = []
+
+    for score, index in zip(top_results.values, top_results.indices):
+        if score.item() >= similarity_threshold:
+            retrieved_documents.append(knowledge_base[index.item()])
+
+    return retrieved_documents
+
 
 
 print("\nDocument embeddings generated!")
@@ -97,6 +112,12 @@ If information is missing, state that it is unknown.
 
 def generate_ai_response(prompt):
 
+    start_time = time.time()
+
+    client = Groq(
+        api_key=os.environ.get("GROQ_API_KEY")
+    )
+
     response = client.chat.completions.create(
         model="openai/gpt-oss-20b",
         messages=[
@@ -105,15 +126,67 @@ def generate_ai_response(prompt):
         temperature=0.3
     )
 
+    elapsed = measure_response_time(start_time)
+    record_response_time("Groq", elapsed)
+    print(f"Groq response time: {elapsed:.2f} seconds")
+
     return response.choices[0].message.content
 
+def generate_local_response(prompt):
+
+    start_time = time.time()
+
+    url = "http://localhost:11434/api/generate"
+
+    data = {
+        "model": "qwen2.5:1.5b",
+        "prompt": prompt,
+        "stream": False
+    }
+
+    response = requests.post(url, json=data)
+
+    result = response.json()
+
+    elapsed = measure_response_time(start_time)
+    record_response_time("Qwen", elapsed)
+    print(f"Qwen response time: {elapsed:.2f} seconds")
+
+    return result["response"]
+
+def select_model(prompt):
+    if MODEL_PROVIDER == "local":
+        return generate_local_response(prompt)
+    elif MODEL_PROVIDER == "cloud":
+        return generate_ai_response(prompt)
+    else:
+        raise ValueError("Invalid model provider")
 
 
 def check_api_status():
-    print("Checking API status...")
-    return "API status: Operational, but recent database connection errors were detected."
+    print("Checking Groq API status...")
 
+    api_key = os.getenv("GROQ_API_KEY")
 
+    if not api_key:
+        return "Groq API status: API key not configured."
+
+    try:
+        response = requests.get(
+            "https://api.groq.com/openai/v1/models",
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=5
+        )
+
+        if response.status_code == 200:
+            return "Groq API status: Operational."
+
+        return f"Groq API status: Returned HTTP {response.status_code}."
+
+    except requests.exceptions.RequestException as error:
+        return f"Groq API status: Unavailable. Details: {error}"
+
+    
 def choose_next_action(observations):
 
     if "documentation" not in observations:
@@ -124,103 +197,104 @@ def choose_next_action(observations):
 
     return "finish"
 
-observations = {}
-
-question = input("\nEnter your IT support question: ")
-
-
-tools = {
-    "search_documentation": semantic_search,
-    "check_api_status": check_api_status
-}
-allowed_tools = [
-    "search_documentation",
-    "check_api_status"
-]
-
-# Security test
-test_action = "delete_database"
-
-if test_action not in allowed_tools:
-    print("\nSECURITY TEST: Unauthorized tool blocked!")
-
-# Initialize monitoring counters
-total_tool_calls = 0
-successful_calls = 0
-failed_calls = 0
-
-max_steps = 5
-
-# Agent execution loop
-for step in range(max_steps):
-
-    action = choose_next_action(observations)
-
-    if action == "finish":
-        print("\nInvestigation complete!")
-        break
-
-    print("\nAgent action:", action)
-
-    if action not in allowed_tools:
-        print("SECURITY ALERT: Unauthorized tool blocked!")
-        break
-
-    total_tool_calls += 1
-
-    try:
-        if action == "search_documentation":
-           result = tools[action](question)
-        else:
-            result = tools[action]()
-        successful_calls += 1
-
-    except Exception as error:
-        failed_calls += 1
-        print("Tool execution failed:", error)
-        break
-
-    if action == "search_documentation":
-        observations["documentation"] = result
-
-    elif action == "check_api_status":
-        observations["api_status"] = result
-
-# Final findings
-print("\nFINAL FINDINGS")
-print(observations)
-
-# Monitoring report
-print("\n--- AGENT MONITORING REPORT ---")
-print("Total tool calls:", total_tool_calls)
-print("Successful calls:", successful_calls)
-print("Failed calls:", failed_calls)
-
-
-def generate_user_response(observations):
-
-    prompt = build_prompt(question, observations["documentation"])
-    prompt += f"\nAdditional findings:\n{observations['api_status']}"
-
-    ai_answer = generate_ai_response(prompt)
-
-    print("\n--- COMPLETE AI DIAGNOSIS ---")
-    print(ai_answer)
-
-    print("\n--- IT SUPPORT REPORT ---")
-
-    print("\nProblem:")
-    print(question)
-
-    print("\nFindings:")
-    print(observations["documentation"])
-    print(observations["api_status"])
-
-    print("\nRecommended action:")
-    print("Check application logs and investigate database connection errors.")
-
-    print("\nNote:")
-    print("This is a preliminary diagnosis. Further investigation is required.")
-
 if __name__ == "__main__":
+
+    observations = {}
+
+    question = input("\nEnter your IT support question: ")
+
+
+    tools = {
+        "search_documentation": semantic_search,
+        "check_api_status": check_api_status
+    }
+    allowed_tools = [
+        "search_documentation",
+        "check_api_status"
+    ]
+
+    # Security test
+    test_action = "delete_database"
+
+    if test_action not in allowed_tools:
+        print("\nSECURITY TEST: Unauthorized tool blocked!")
+
+    # Initialize monitoring counters
+    total_tool_calls = 0
+    successful_calls = 0
+    failed_calls = 0
+
+    max_steps = 5
+
+    # Agent execution loop
+    for step in range(max_steps):
+
+        action = choose_next_action(observations)
+
+        if action == "finish":
+            print("\nInvestigation complete!")
+            break
+
+        print("\nAgent action:", action)
+
+        if action not in allowed_tools:
+            print("SECURITY ALERT: Unauthorized tool blocked!")
+            break
+
+        total_tool_calls += 1
+
+        try:
+            if action == "search_documentation":
+                result = tools[action](question)
+            else:
+                result = tools[action]()
+            successful_calls += 1
+
+        except Exception as error:
+            failed_calls += 1
+            print("Tool execution failed:", error)
+            break
+
+        if action == "search_documentation":
+            observations["documentation"] = result
+
+        elif action == "check_api_status":
+            observations["api_status"] = result
+
+    # Final findings
+    print("\nFINAL FINDINGS")
+    print(observations)
+
+    # Monitoring report
+    print("\n--- AGENT MONITORING REPORT ---")
+    print("Total tool calls:", total_tool_calls)
+    print("Successful calls:", successful_calls)
+    print("Failed calls:", failed_calls)
+
+
+    def generate_user_response(observations):
+
+        prompt = build_prompt(question, observations["documentation"])
+        prompt += f"\nAdditional findings:\n{observations['api_status']}"
+
+        ai_answer = select_model(prompt)
+
+        print("\n--- IT SUPPORT REPORT ---")
+
+        print("\nProblem:")
+        print(question)
+
+        print("\nFindings:")
+        print(observations["documentation"])
+        print(observations["api_status"])
+
+        print("\nAI-generated diagnosis and recommendations:")
+        print(ai_answer)
+
+        print("\nPerformance Metrics:")
+
+        for provider, elapsed in model_metrics.items():
+            print(f"{provider} response time: {elapsed:.2f} seconds")
+
+
     generate_user_response(observations)
