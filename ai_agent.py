@@ -244,9 +244,6 @@ if __name__ == "__main__":
 
         ai_answer = select_model(prompt)
 
-        print("\n--- COMPLETE AI DIAGNOSIS ---")
-        print(ai_answer)
-
         print("\n--- IT SUPPORT REPORT ---")
 
         print("\nProblem:")
@@ -256,7 +253,8 @@ if __name__ == "__main__":
         print(observations["documentation"])
         print(observations["api_status"])
 
-        print("\nRecommended action:")
-        print("Check application logs and investigate database connection errors.")
+        print("\nAI-generated diagnosis and recommendations:")
+        print(ai_answer)
+
 
     generate_user_response(observations)
