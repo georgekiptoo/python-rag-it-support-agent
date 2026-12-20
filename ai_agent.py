@@ -25,16 +25,21 @@ def semantic_search(question):
 
     similarities = cos_sim(question_embedding, document_embeddings)
 
-    best_match_index = similarities.argmax().item()
 
-    best_score = similarities[0][best_match_index].item()
 
-    similarity_threshold = 0.30
+    similarity_threshold = 0.60
 
-    if best_score < similarity_threshold:
-        return []
+    top_results = similarities[0].topk(k=3)
 
-    return [knowledge_base[best_match_index]]
+    retrieved_documents = []
+
+    for score, index in zip(top_results.values, top_results.indices):
+        if score.item() >= similarity_threshold:
+            retrieved_documents.append(knowledge_base[index.item()])
+
+    return retrieved_documents
+
+
 
 print("\nDocument embeddings generated!")
 print("Shape:", document_embeddings.shape)
