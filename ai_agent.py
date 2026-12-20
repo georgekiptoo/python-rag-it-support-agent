@@ -259,7 +259,4 @@ if __name__ == "__main__":
         print("\nRecommended action:")
         print("Check application logs and investigate database connection errors.")
 
-        print("\nNote:")
-        print("This is a preliminary diagnosis. Further investigation is required.")
-
     generate_user_response(observations)
