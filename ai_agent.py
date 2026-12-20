@@ -1,10 +1,14 @@
 import os
 import requests
+import time
 from groq import Groq
 from sentence_transformers import SentenceTransformer
 from sentence_transformers.util import cos_sim
+from telemetry import measure_response_time, record_response_time, model_metrics
 
-MODEL_PROVIDER = "cloud"
+
+
+MODEL_PROVIDER = "local"
 
 embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
 print("Embedding model loaded successfully!")
@@ -108,6 +112,8 @@ If information is missing, state that it is unknown.
 
 def generate_ai_response(prompt):
 
+    start_time = time.time()
+
     client = Groq(
         api_key=os.environ.get("GROQ_API_KEY")
     )
@@ -120,9 +126,15 @@ def generate_ai_response(prompt):
         temperature=0.3
     )
 
+    elapsed = measure_response_time(start_time)
+    record_response_time("Groq", elapsed)
+    print(f"Groq response time: {elapsed:.2f} seconds")
+
     return response.choices[0].message.content
 
 def generate_local_response(prompt):
+
+    start_time = time.time()
 
     url = "http://localhost:11434/api/generate"
 
@@ -136,6 +148,10 @@ def generate_local_response(prompt):
 
     result = response.json()
 
+    elapsed = measure_response_time(start_time)
+    record_response_time("Qwen", elapsed)
+    print(f"Qwen response time: {elapsed:.2f} seconds")
+
     return result["response"]
 
 def select_model(prompt):
@@ -148,10 +164,29 @@ def select_model(prompt):
 
 
 def check_api_status():
-    print("Checking API status...")
-    return "API status: Operational, but recent database connection errors were detected."
+    print("Checking Groq API status...")
 
+    api_key = os.getenv("GROQ_API_KEY")
 
+    if not api_key:
+        return "Groq API status: API key not configured."
+
+    try:
+        response = requests.get(
+            "https://api.groq.com/openai/v1/models",
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=5
+        )
+
+        if response.status_code == 200:
+            return "Groq API status: Operational."
+
+        return f"Groq API status: Returned HTTP {response.status_code}."
+
+    except requests.exceptions.RequestException as error:
+        return f"Groq API status: Unavailable. Details: {error}"
+
+    
 def choose_next_action(observations):
 
     if "documentation" not in observations:
@@ -255,6 +290,11 @@ if __name__ == "__main__":
 
         print("\nAI-generated diagnosis and recommendations:")
         print(ai_answer)
+
+        print("\nPerformance Metrics:")
+
+        for provider, elapsed in model_metrics.items():
+            print(f"{provider} response time: {elapsed:.2f} seconds")
 
 
     generate_user_response(observations)
