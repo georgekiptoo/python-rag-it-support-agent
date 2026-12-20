@@ -8,7 +8,7 @@ from telemetry import measure_response_time, record_response_time, model_metrics
 
 
 
-MODEL_PROVIDER = "local"
+MODEL_PROVIDER = "cloud"
 
 embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
 print("Embedding model loaded successfully!")
@@ -23,7 +23,7 @@ knowledge_base = [
 
 document_embeddings = embedding_model.encode(knowledge_base)
 
-def semantic_search(question):
+def semantic_search(question, top_k=3, threshold=0.60):
 
     question_embedding = embedding_model.encode(question)
 
@@ -31,14 +31,12 @@ def semantic_search(question):
 
 
 
-    similarity_threshold = 0.60
-
-    top_results = similarities[0].topk(k=3)
+    top_results = similarities[0].topk(k=min(top_k, len(knowledge_base)))
 
     retrieved_documents = []
 
     for score, index in zip(top_results.values, top_results.indices):
-        if score.item() >= similarity_threshold:
+        if score.item() >= threshold:
             retrieved_documents.append(knowledge_base[index.item()])
 
     return retrieved_documents
@@ -102,10 +100,20 @@ Documentation:
 User question:
 {question}
 
-Use only information explicitly supported by the documentation.
-Do not assume that two reported issues are related.
-If the documentation does not establish a connection, say so clearly.
-If information is missing, state that it is unknown.
+Your response must have three sections:
+
+1. Confirmed facts:
+   Include only information explicitly supported by the documentation.
+
+2. Unknowns:
+   Identify what the documentation cannot confirm.
+   Do not assume that two issues have the same cause.
+
+3. Recommended checks:
+   Suggest practical troubleshooting steps.
+   Clearly label these as recommendations, not confirmed causes.
+
+Never present a possible explanation as an established fact.
 """
 
     return prompt
