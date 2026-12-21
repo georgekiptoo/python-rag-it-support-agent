@@ -1,4 +1,5 @@
 import os
+import json
 import requests
 import time
 from groq import Groq
@@ -6,7 +7,51 @@ from sentence_transformers import SentenceTransformer
 from sentence_transformers.util import cos_sim
 from telemetry import measure_response_time, record_response_time, model_metrics
 
-
+tool_definitions = [
+    {
+        "type": "function",
+        "function": {
+            "name": "search_documentation",
+            "description": "Search IT support documentation using semantic similarity.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string"}
+                },
+                "required": ["question"],
+                "additionalProperties": False
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "keyword_search",
+            "description": "Search IT support documentation using keyword matching when semantic search finds no relevant documents.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string"}
+                },
+                "required": ["question"],
+                "additionalProperties": False
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "check_api_status",
+            "description": "Check whether the Groq API is operational and accessible.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False
+            }
+        }
+    }
+]
 
 MODEL_PROVIDER = "cloud"
 
@@ -118,7 +163,35 @@ Never present a possible explanation as an established fact.
 
     return prompt
 
+def build_agent_prompt(question):
+
+    prompt = f"""
+You are an IT support agent.
+
+Investigate the user's question using the available tools.
+
+1. Use search_documentation to find relevant technical documentation.
+2. If semantic search finds no relevant documentation, use keyword_search.
+3. Use check_api_status when checking Groq API availability is relevant.
+4. Never invent investigation results.
+
+User question:
+{question}
+
+After investigating, provide a report with three sections:
+
+1. Confirmed facts
+2. Unknowns
+3. Recommended checks
+
+Clearly distinguish documented facts from recommendations.
+"""
+
+    return prompt
+
 def generate_ai_response(prompt):
+
+    global total_tool_calls, successful_calls, failed_calls
 
     start_time = time.time()
 
@@ -126,11 +199,20 @@ def generate_ai_response(prompt):
         api_key=os.environ.get("GROQ_API_KEY")
     )
 
+    tool_results = []
+
+    tool_cache = {}
+
+    messages = [
+        {"role": "user", "content": prompt}
+    ]
+
     response = client.chat.completions.create(
         model="openai/gpt-oss-20b",
-        messages=[
-            {"role": "user", "content": prompt}
-        ],
+        messages=messages,
+
+        tools=tool_definitions,
+        tool_choice="auto",
         temperature=0.3
     )
 
@@ -138,7 +220,90 @@ def generate_ai_response(prompt):
     record_response_time("Groq", elapsed)
     print(f"Groq response time: {elapsed:.2f} seconds")
 
-    return response.choices[0].message.content
+    for step in range(5):
+
+        message = response.choices[0].message
+        if not message.tool_calls:
+            return message.content, tool_results
+
+        messages.append(message.model_dump(exclude_none=True))
+
+        for tool_call in message.tool_calls:
+            total_tool_calls += 1
+
+            try:
+                tool_name = tool_call.function.name
+
+                if tool_name in tool_cache:
+                    result = tool_cache[tool_name]
+                    print("Reusing cached result:", tool_name)
+
+                elif tool_name == "keyword_search" and tool_cache.get("search_documentation"):
+                    result = "Keyword fallback skipped: semantic search already found relevant documentation."
+
+                else:
+                    result = execute_tool_call(tool_call)
+                    tool_cache[tool_name] = result
+
+                tool_results.append({
+                    "tool": tool_call.function.name,
+                    "result": result
+                })
+
+                print("Tool called:", tool_call.function.name)
+                print("Tool result:", result)
+                successful_calls += 1
+
+            except Exception:
+                failed_calls += 1
+                raise
+
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tool_call.id,
+                "content": str(result)
+            })
+
+        response = client.chat.completions.create(
+            model="openai/gpt-oss-20b",
+            messages=messages,
+            tools=tool_definitions,
+            tool_choice="auto",
+            temperature=0.3
+        )
+        message = response.choices[0].message
+    if not message.tool_calls:
+
+        return message.content, tool_results
+
+    raise RuntimeError("Agent reached the maximum of 5 tool-calling steps.")
+
+
+def execute_tool_call(tool_call):
+
+
+    tool_name = tool_call.function.name
+
+    if tool_name not in allowed_tools:
+        raise ValueError(f"Unauthorized tool: {tool_name}")
+
+    if tool_name not in tools:
+        raise ValueError(f"Unknown tool: {tool_name}")
+
+    arguments = json.loads(tool_call.function.arguments)
+
+    if tool_name in ["search_documentation", "keyword_search"]:
+        question = arguments.get("question")
+
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError("A valid question is required.")
+
+        return tools[tool_name](question)
+
+    if arguments:
+        raise ValueError("This tool does not accept arguments.")
+
+    return tools[tool_name]()
 
 def generate_local_response(prompt):
 
@@ -200,6 +365,9 @@ def choose_next_action(observations):
     if "documentation" not in observations:
         return "search_documentation"
 
+    if not observations["documentation"] and "keyword_results" not in observations:
+        return "keyword_search"
+
     if "api_status" not in observations:
         return "check_api_status"
 
@@ -214,10 +382,12 @@ if __name__ == "__main__":
 
     tools = {
         "search_documentation": semantic_search,
+        "keyword_search": search_documentation,
         "check_api_status": check_api_status
-    }
+}
     allowed_tools = [
         "search_documentation",
+        "keyword_search",
         "check_api_status"
     ]
 
@@ -232,7 +402,7 @@ if __name__ == "__main__":
     successful_calls = 0
     failed_calls = 0
 
-    max_steps = 5
+    max_steps = 5 if MODEL_PROVIDER == "local" else 0
 
     # Agent execution loop
     for step in range(max_steps):
@@ -252,7 +422,7 @@ if __name__ == "__main__":
         total_tool_calls += 1
 
         try:
-            if action == "search_documentation":
+            if action in ["search_documentation", "keyword_search"]:
                 result = tools[action](question)
             else:
                 result = tools[action]()
@@ -264,7 +434,13 @@ if __name__ == "__main__":
             break
 
         if action == "search_documentation":
-            observations["documentation"] = result
+           observations["documentation"] = result
+
+        elif action == "keyword_search":
+            observations["keyword_results"] = result
+
+            if result:
+                observations["documentation"] = result
 
         elif action == "check_api_status":
             observations["api_status"] = result
@@ -273,28 +449,32 @@ if __name__ == "__main__":
     print("\nFINAL FINDINGS")
     print(observations)
 
-    # Monitoring report
-    print("\n--- AGENT MONITORING REPORT ---")
-    print("Total tool calls:", total_tool_calls)
-    print("Successful calls:", successful_calls)
-    print("Failed calls:", failed_calls)
-
-
     def generate_user_response(observations):
 
-        prompt = build_prompt(question, observations["documentation"])
-        prompt += f"\nAdditional findings:\n{observations['api_status']}"
+        if MODEL_PROVIDER == "cloud":
+            prompt = build_agent_prompt(question)
+        else:
+            prompt = build_prompt(question, observations["documentation"])
+            prompt += f"\nAdditional findings:\n{observations['api_status']}"
 
-        ai_answer = select_model(prompt)
+        if MODEL_PROVIDER == "cloud":
+            ai_answer, tool_results = select_model(prompt)
+        else:
+            ai_answer = select_model(prompt)
+            tool_results = []
 
         print("\n--- IT SUPPORT REPORT ---")
 
         print("\nProblem:")
         print(question)
 
-        print("\nFindings:")
-        print(observations["documentation"])
-        print(observations["api_status"])
+        if MODEL_PROVIDER == "cloud":
+            for item in tool_results:
+                print("\nTool:", item["tool"])
+                print("Result:", item["result"])
+        else:
+            print(observations["documentation"])
+            print(observations["api_status"])
 
         print("\nAI-generated diagnosis and recommendations:")
         print(ai_answer)
@@ -306,3 +486,9 @@ if __name__ == "__main__":
 
 
     generate_user_response(observations)
+
+    # Monitoring report
+    print("\n--- AGENT MONITORING REPORT ---")
+    print("Total tool calls:", total_tool_calls)
+    print("Successful calls:", successful_calls)
+    print("Failed calls:", failed_calls)
