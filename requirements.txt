@@ -2,3 +2,4 @@ groq
 requests
 sentence-transformers
 pytest
+mcp==2.4.0
