@@ -6,29 +6,29 @@ to investigate API errors and generate troubleshooting recommendations.
 
 ## Features
 
-- Keyword-based document retrieval
-- Prompt augmentation using retrieved documentation
-- Groq LLM integration (GPT-OSS 20B)
-- Automated API status investigation
-- Tool authorization and security checks
-- Agent execution monitoring
+- Semantic search with Sentence Transformers (top-k results, similarity threshold)
+- Keyword search as a fallback tool
+- LLM tool calling with Groq (GPT-OSS 20B), limited to 5 steps
+- Groq API status check
+- Tool allow-list and input validation
+- Tool call monitoring and response time metrics
+- Optional local model (Qwen 2.5 through Ollama)
 
 ## Technologies
 
 - Python
-- Groq API
-- GPT-OSS 20B
-- Retrieval-Augmented Generation (RAG)
-- AI Agents
+- Groq API (GPT-OSS 20B)
+- Sentence Transformers (all-MiniLM-L6-v2)
+- Ollama (Qwen 2.5, optional)
+- pytest
 
 ## How It Works
 
-1. User submits a technical question.
-2. The application searches its knowledge base.
-3. Relevant documentation is added to the AI prompt.
-4. The LLM generates an initial response.
-5. The agent checks API status.
-6. The LLM generates a more complete diagnosis using both findings.
+1. The user enters an IT support question.
+2. The model decides which tool to use: documentation search, keyword search or API status.
+3. The application checks that the tool is allowed and runs it.
+4. The result goes back to the model, which can request another tool.
+5. The model writes a report: confirmed facts, unknowns and recommended checks.
 
 ## Installation
 
@@ -44,11 +44,17 @@ Run the application:
 
     python3 ai_agent.py
 
+Run the tests:
+
+    python3 -m pytest
+
+To use the local model, install Ollama, run `ollama pull qwen2.5:1.5b`,
+and set `MODEL_PROVIDER = "local"` in `ai_agent.py`.
+
 ## Future Improvements
 
-- Embedding-based semantic search
 - Vector database integration
-- Dynamic user questions
+- Larger knowledge base
 - Improved error handling
 - Response evaluation
 
