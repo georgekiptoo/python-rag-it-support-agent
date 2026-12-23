@@ -1,4 +1,6 @@
 import os
+import asyncio
+from mcp_client import call_mcp_tool
 import json
 import requests
 import time
@@ -6,6 +8,7 @@ from groq import Groq
 from sentence_transformers import SentenceTransformer
 from sentence_transformers.util import cos_sim
 from telemetry import measure_response_time, record_response_time, model_metrics
+
 
 tool_definitions = [
     {
@@ -35,7 +38,7 @@ tool_definitions = [
                 },
                 "required": ["question"],
                 "additionalProperties": False
-            }
+            },
         }
     },
     {
@@ -47,6 +50,22 @@ tool_definitions = [
                 "type": "object",
                 "properties": {},
                 "required": [],
+                "additionalProperties": False
+            }
+        }
+    },
+
+        {
+        "type": "function",
+        "function": {
+            "name": "fetch_external_post",
+            "description": "Retrieve a sample post from an external API using its post ID.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "post_id": {"type": "integer"}
+                },
+                "required": ["post_id"],
                 "additionalProperties": False
             }
         }
@@ -287,21 +306,31 @@ def execute_tool_call(tool_call):
     if tool_name not in allowed_tools:
         raise ValueError(f"Unauthorized tool: {tool_name}")
 
-    if tool_name not in tools:
+    if tool_name not in tools and tool_name != "fetch_external_post":
         raise ValueError(f"Unknown tool: {tool_name}")
 
     arguments = json.loads(tool_call.function.arguments)
 
-    if tool_name in ["search_documentation", "keyword_search"]:
-        question = arguments.get("question")
+    if tool_name == "fetch_external_post":
+        post_id = arguments.get("post_id")
 
-        if not isinstance(question, str) or not question.strip():
+        if not isinstance(post_id, int) or isinstance(post_id, bool):
+            raise ValueError("A valid integer post_id is required.")
+
+        return asyncio.run(
+            call_mcp_tool("fetch_external_post", {"post_id": post_id})
+    )
+
+    if tool_name in ["search_documentation", "keyword_search"]:
+            question = arguments.get("question")
+
+    if not isinstance(question, str) or not question.strip():
             raise ValueError("A valid question is required.")
 
-        return tools[tool_name](question)
+    return tools[tool_name](question)
 
     if arguments:
-        raise ValueError("This tool does not accept arguments.")
+          raise ValueError("This tool does not accept arguments.")
 
     return tools[tool_name]()
 
@@ -383,12 +412,14 @@ if __name__ == "__main__":
     tools = {
         "search_documentation": semantic_search,
         "keyword_search": search_documentation,
-        "check_api_status": check_api_status
+        "check_api_status": check_api_status,
+        "fetch_external_post": None
 }
     allowed_tools = [
         "search_documentation",
         "keyword_search",
-        "check_api_status"
+        "check_api_status",
+        "fetch_external_post"
     ]
 
     # Security test
