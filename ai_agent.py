@@ -72,7 +72,7 @@ tool_definitions = [
     }
 ]
 
-MODEL_PROVIDER = "cloud"
+MODEL_PROVIDER = "local"
 
 embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
 print("Embedding model loaded successfully!")
@@ -242,6 +242,11 @@ def generate_ai_response(prompt):
     for step in range(5):
 
         message = response.choices[0].message
+
+        print("Groq finish reason:", response.choices[0].finish_reason)
+        print("Groq message content:", repr(message.content))
+        print("Groq tool calls:", message.tool_calls)
+
         if not message.tool_calls:
             return message.content, tool_results
 
@@ -322,15 +327,15 @@ def execute_tool_call(tool_call):
     )
 
     if tool_name in ["search_documentation", "keyword_search"]:
-            question = arguments.get("question")
+        question = arguments.get("question")
 
-    if not isinstance(question, str) or not question.strip():
+        if not isinstance(question, str) or not question.strip():
             raise ValueError("A valid question is required.")
 
-    return tools[tool_name](question)
+        return tools[tool_name](question)
 
     if arguments:
-          raise ValueError("This tool does not accept arguments.")
+        raise ValueError("This tool does not accept arguments.")
 
     return tools[tool_name]()
 
@@ -397,10 +402,105 @@ def choose_next_action(observations):
     if not observations["documentation"] and "keyword_results" not in observations:
         return "keyword_search"
 
-    if "api_status" not in observations:
+    if MODEL_PROVIDER == "cloud" and "api_status" not in observations:
         return "check_api_status"
 
     return "finish"
+
+# Shared agent configuration
+tools = {
+    "search_documentation": semantic_search,
+    "keyword_search": search_documentation,
+    "check_api_status": check_api_status,
+    "fetch_external_post": None
+}
+
+allowed_tools = [
+    "search_documentation",
+    "keyword_search",
+    "check_api_status",
+    "fetch_external_post"
+]
+
+# Initialize monitoring counters
+total_tool_calls = 0
+successful_calls = 0
+failed_calls = 0
+
+def run_support_agent(question):
+    global total_tool_calls, successful_calls, failed_calls
+
+    # Reset monitoring counters for this request
+    total_tool_calls = 0
+    successful_calls = 0
+    failed_calls = 0
+
+    observations = {}
+    tool_results = []
+
+    if MODEL_PROVIDER == "cloud":
+        prompt = build_agent_prompt(question)
+        ai_answer, tool_results = select_model(prompt)
+
+    elif MODEL_PROVIDER == "local":
+        max_steps = 5
+
+        for step in range(max_steps):
+            action = choose_next_action(observations)
+
+            if action == "finish":
+                break
+
+            if action not in allowed_tools:
+                raise ValueError(f"Unauthorized tool: {action}")
+
+            total_tool_calls += 1
+
+            try:
+                if action in ["search_documentation", "keyword_search"]:
+                    result = tools[action](question)
+                else:
+                    result = tools[action]()
+
+                successful_calls += 1
+
+            except Exception:
+                failed_calls += 1
+                raise
+
+            if action == "search_documentation":
+                observations["documentation"] = result
+
+            elif action == "keyword_search":
+                observations["keyword_results"] = result
+
+                if result:
+                    observations["documentation"] = result
+
+            elif action == "check_api_status":
+                observations["api_status"] = result
+
+        retrieved_documents = observations.get("documentation", [])
+        api_status = observations.get(
+            "api_status", "API status was not checked."
+        )
+
+        prompt = build_prompt(question, retrieved_documents)
+        prompt += f"\nAdditional findings:\n{api_status}"
+
+        ai_answer = select_model(prompt)
+
+    return {
+        "question": question,
+        "answer": ai_answer,
+        "tool_results": tool_results,
+        "observations": observations,
+        "metrics": {
+            "total_tool_calls": total_tool_calls,
+            "successful_calls": successful_calls,
+            "failed_calls": failed_calls
+        }
+    }
 
 if __name__ == "__main__":
 
@@ -409,29 +509,11 @@ if __name__ == "__main__":
     question = input("\nEnter your IT support question: ")
 
 
-    tools = {
-        "search_documentation": semantic_search,
-        "keyword_search": search_documentation,
-        "check_api_status": check_api_status,
-        "fetch_external_post": None
-}
-    allowed_tools = [
-        "search_documentation",
-        "keyword_search",
-        "check_api_status",
-        "fetch_external_post"
-    ]
-
     # Security test
     test_action = "delete_database"
 
     if test_action not in allowed_tools:
         print("\nSECURITY TEST: Unauthorized tool blocked!")
-
-    # Initialize monitoring counters
-    total_tool_calls = 0
-    successful_calls = 0
-    failed_calls = 0
 
     max_steps = 5 if MODEL_PROVIDER == "local" else 0
 
