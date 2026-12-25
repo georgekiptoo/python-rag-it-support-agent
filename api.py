@@ -1,7 +1,14 @@
-from fastapi import FastAPI, HTTPException
+import os
+import secrets
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Header
 from pydantic import BaseModel, Field
 from ai_agent import run_support_agent
 from pydantic import field_validator
+
+load_dotenv()
+
+API_KEY = os.getenv("SUPPORT_API_KEY")
 
 app = FastAPI(title="AI IT Support Agent API")
 class SupportRequest(BaseModel):
@@ -19,7 +26,21 @@ def home():
     return {"message": "AI IT Support Agent API is running"}
 
 @app.post("/support")
-def receive_support_request(request: SupportRequest):
+def receive_support_request(
+    request: SupportRequest,
+    x_api_key: str = Header(default="")
+):
+    if not API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="API key is not configured."
+        )
+
+    if not secrets.compare_digest(x_api_key, API_KEY):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing API key."
+        )
     try:
         result = run_support_agent(request.question)
         return result
