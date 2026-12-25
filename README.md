@@ -130,18 +130,127 @@ Set `MODEL_PROVIDER = "local"` in `ai_agent.py` to use the local model instead o
 
 ## n8n Integration
 
-The project includes an n8n Cloud workflow that connects a webhook to the FastAPI support endpoint.
+The project includes a published n8n Cloud workflow that connects external support requests to the Python FastAPI application.
 
-To use the workflow:
+### Workflow Architecture
 
-1. Publish the n8n workflow.
-2. Start the FastAPI server locally.
-3. Start a Cloudflare Quick Tunnel pointing to port `8000`.
-4. Configure the n8n HTTP Request node with the public tunnel URL and `/support` endpoint.
-5. Add the `X-API-Key` header.
-6. Pass the incoming webhook question in the JSON request body.
+The workflow contains three nodes:
 
-**Development deployment limitation:** Cloudflare Quick Tunnels provide temporary public URLs. The local FastAPI server and tunnel must remain running. If the tunnel restarts and generates a new URL, update the n8n HTTP Request node.
+`Webhook → HTTP Request → Respond to Webhook`
+
+### 1. Webhook Node
+
+Receives incoming IT support questions.
+
+| Setting | Value |
+|---|---|
+| HTTP Method | `POST` |
+| Path | `it-support` |
+| Authentication | `None` |
+| Respond | `Using Respond to Webhook Node` |
+
+The production webhook URL follows this format:
+
+```text
+https://YOUR-N8N-DOMAIN/webhook/it-support
+```
+
+The test URL uses:
+
+```text
+https://YOUR-N8N-DOMAIN/webhook-test/it-support
+```
+
+Use the production URL when the workflow is published.
+
+### 2. HTTP Request Node
+
+Forwards the incoming question to the FastAPI application.
+
+| Setting | Value |
+|---|---|
+| Method | `POST` |
+| URL | `https://YOUR-CLOUDFLARE-URL/support` |
+| Authentication | `None` |
+| Send Headers | Enabled |
+| Send Body | Enabled |
+| Body Content Type | `JSON` |
+| Specify Body | `Using JSON` |
+
+**HTTP Header**
+
+```text
+X-API-Key: YOUR_SUPPORT_API_KEY
+```
+
+The API key must match the `SUPPORT_API_KEY` value configured in the Python application's `.env` file.
+
+**JSON Request Body**
+
+```json
+{
+  "question": "{{ $json.body.question }}"
+}
+```
+
+The expression retrieves the question from the incoming Webhook request and forwards it to FastAPI.
+
+### 3. Respond to Webhook Node
+
+Returns the Python agent's response to the original HTTP request.
+
+| Setting | Value |
+|---|---|
+| Respond With | `JSON` |
+| Response Body | `{{ $json }}` |
+
+This returns the JSON output received from the HTTP Request node, including:
+
+- `question`
+- `answer`
+- `tool_results`
+- `observations`
+- `metrics`
+
+### Running the Integration Locally
+
+The FastAPI application and Cloudflare tunnel must both be running.
+
+**Start FastAPI:**
+
+```bash
+uvicorn api:app --host 0.0.0.0 --port 8000
+```
+
+**Start Cloudflare Quick Tunnel in another terminal:**
+
+```bash
+cloudflared tunnel --url http://localhost:8000
+```
+
+Cloudflare generates a public HTTPS URL. Use that URL followed by `/support` in the n8n HTTP Request node.
+
+### Testing the Production Webhook
+
+After publishing the n8n workflow, test it with:
+
+```bash
+curl -X POST "https://YOUR-N8N-DOMAIN/webhook/it-support" \
+-H "Content-Type: application/json" \
+-d '{"question":"What should I check if my server returns HTTP 500?"}'
+```
+
+A successful request returns HTTP `200` with the agent's JSON response.
+
+### Deployment Limitations
+
+- FastAPI currently runs locally on the development machine.
+- The machine must remain running with the FastAPI server and Cloudflare tunnel active.
+- Cloudflare Quick Tunnel URLs are temporary and can change after restarting the tunnel.
+- If the tunnel URL changes, update the HTTP Request node in n8n and publish the workflow again.
+- The n8n production webhook URL remains available while the workflow is published.
+
+A permanent cloud deployment would remove the dependency on a locally running machine and temporary tunnel URLs.
 
 ## Security
 
