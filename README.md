@@ -46,9 +46,11 @@ The project combines a semantic search system, an AI agent, a REST API, and an n
 | Document search (4 tests) | `test_rag.py` | Finds the right document for HTTP 401, 404 and 500, and returns nothing for an unrelated question |
 | API key and input validation (3 tests) | `test_api.py` | A wrong API key returns `401`; an empty or spaces-only question returns `422` |
 
-### Automation Workflow
+## Automation Workflow
 
 The n8n workflow connects external requests to the Python support agent:
+
+`Webhook → HTTP Request → Respond to Webhook`
 
 - **Webhook:** Receives an IT support question.
 - **HTTP Request:** Sends the question to the FastAPI `/support` endpoint with API-key authentication.
