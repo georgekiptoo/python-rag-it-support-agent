@@ -203,7 +203,12 @@ After investigating, provide a report with three sections:
 2. Unknowns
 3. Recommended checks
 
-Clearly distinguish documented facts from recommendations.
+Rules:
+- Under Confirmed facts, include only information explicitly supported by the tool results.
+- Do not add causes or details from your own knowledge there.
+- Label Recommended checks as suggestions, not confirmed causes.
+- Never present a possible explanation as an established fact.
+
 """
 
     return prompt
