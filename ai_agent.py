@@ -82,7 +82,12 @@ knowledge_base = [
     "Database connection errors can cause API requests to fail.",
     "HTTP 401 indicates an authentication problem. Check API credentials.",
     "HTTP 404 means the requested resource could not be found.",
-    "If a server is unavailable, check its network connection and service status."
+    "If a server is unavailable, check its network connection and service status.",
+    "If a user forgets their password, verify their identity before resetting it.",
+    "HTTP 403 means the server understood the request but refuses access. Check user permissions.",
+    "HTTP 503 means the service is temporarily unavailable, often because of maintenance or overload.",
+    "If a domain name does not resolve, check the DNS settings and test the name with nslookup.",
+    "If a disk is full, check free space with df and find large folders with du."
 ]
 
 document_embeddings = embedding_model.encode(knowledge_base)
