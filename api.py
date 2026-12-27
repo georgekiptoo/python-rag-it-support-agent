@@ -1,5 +1,6 @@
 import os
 import secrets
+import logging
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Header
 from pydantic import BaseModel, Field
@@ -46,7 +47,8 @@ def receive_support_request(
         return result
 
     except Exception:
+        logging.exception("Error processing support request")
         raise HTTPException(
             status_code=500,
             detail="An internal error occurred while processing your support request."
-        )
+    )
