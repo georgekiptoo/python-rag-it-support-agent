@@ -72,7 +72,7 @@ tool_definitions = [
     }
 ]
 
-MODEL_PROVIDER = "local"
+MODEL_PROVIDER = "cloud"
 
 embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
 print("Embedding model loaded successfully!")
