@@ -128,6 +128,42 @@ ollama pull qwen2.5:1.5b
 
 Set `MODEL_PROVIDER = "local"` in `ai_agent.py` to use the local model instead of Groq.
 
+## Run with Docker
+
+Requirements: Docker Desktop, and a `.env` file with `GROQ_API_KEY` and `SUPPORT_API_KEY`.
+
+Build the image:
+
+```bash
+docker build -t it-support-agent .
+```
+
+Start the container:
+
+```bash
+docker run -d --name it-support-container -p 8000:8000 --env-file .env it-support-agent
+```
+
+The embedding model loads at startup, so wait until the log shows `Application startup complete`:
+
+```bash
+docker logs -f it-support-container
+```
+
+For development with auto-reload:
+
+```bash
+docker run -d --name it-support-container -p 8000:8000 --env-file .env -v "$(pwd)":/app it-support-agent uvicorn api:app --host 0.0.0.0 --port 8000 --reload
+```
+
+Use only one of the two `docker run` commands. To switch, first run `docker rm -f it-support-container`.
+
+Run the tests:
+
+```bash
+docker exec it-support-container python -m pytest -v
+```
+
 ## n8n Integration
 
 The project includes a published n8n Cloud workflow that connects external support requests to the Python FastAPI application.
