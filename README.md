@@ -39,6 +39,13 @@ The project combines a semantic search system, an AI agent, a REST API, and an n
 5. The agent generates a structured response containing confirmed facts, unknowns, and recommended checks.
 6. Monitoring metrics record tool execution results.
 
+## Tests:  What the tests cover
+
+| Test file | What it checks |
+|---|---|
+| `test_rag.py` | Search finds the right document for HTTP 401, 404 and 500, and returns nothing for an unrelated question |
+| `test_api.py` | A wrong API key returns `401`; an empty or spaces-only question returns `422` |
+
 ### Automation Workflow
 
 The n8n workflow connects external requests to the Python support agent:
