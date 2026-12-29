@@ -263,17 +263,18 @@ def generate_ai_response(prompt):
 
             try:
                 tool_name = tool_call.function.name
+                cache_key = (tool_name, tool_call.function.arguments)
 
-                if tool_name in tool_cache:
-                    result = tool_cache[tool_name]
+                if cache_key in tool_cache:
+                    result = tool_cache[cache_key]
                     print("Reusing cached result:", tool_name)
 
-                elif tool_name == "keyword_search" and tool_cache.get("search_documentation"):
+                elif tool_name == "keyword_search" and any(r["tool"] == "search_documentation" and r["result"] for r in tool_results):
                     result = "Keyword fallback skipped: semantic search already found relevant documentation."
 
                 else:
                     result = execute_tool_call(tool_call)
-                    tool_cache[tool_name] = result
+                    tool_cache[cache_key] = result
 
                 tool_results.append({
                     "tool": tool_call.function.name,
