@@ -113,7 +113,6 @@ def semantic_search(question, top_k=3, threshold=0.60):
 
 
 print("\nDocument embeddings generated!")
-print("Shape:", document_embeddings.shape)
 
 
 def search_documentation(question):
@@ -515,12 +514,6 @@ if __name__ == "__main__":
 
     question = input("\nEnter your IT support question: ")
 
-
-    # Security test
-    test_action = "delete_database"
-
-    if test_action not in allowed_tools:
-        print("\nSECURITY TEST: Unauthorized tool blocked!")
 
     max_steps = 5 if MODEL_PROVIDER == "local" else 0
 
