@@ -28,7 +28,7 @@ print(f"Response time: {qwen_time:.2f} seconds")
 print("\n--- GROQ (CLOUD) ---")
 
 start = time.perf_counter()
-groq_answer = generate_ai_response(prompt)
+groq_answer, _ = generate_ai_response(prompt)
 groq_time = time.perf_counter() - start
 
 print(groq_answer)
