@@ -115,7 +115,7 @@ def semantic_search(question, top_k=3, threshold=0.60):
 print("\nDocument embeddings generated!")
 
 
-def search_documentation(question):
+def keyword_search(question):
     print("Searching technical documentation...")
 
     results = []
@@ -416,7 +416,7 @@ def choose_next_action(observations):
 # Shared agent configuration
 tools = {
     "search_documentation": semantic_search,
-    "keyword_search": search_documentation,
+    "keyword_search": keyword_search,
     "check_api_status": check_api_status,
     "fetch_external_post": None
 }
