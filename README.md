@@ -29,6 +29,7 @@ The project combines a semantic search system, an AI agent, a REST API, and an n
 - n8n
 - Cloudflare Tunnel
 - pytest
+- Docker
 
 ## Architecture
 
@@ -230,10 +231,10 @@ The API key must match the `SUPPORT_API_KEY` value configured in the Python appl
 
 **JSON Request Body**
 
-```json
-{
-  "question": "{{ $json.body.question }}"
-}
+Set the JSON field to **Expression** mode and enter:
+
+```text
+{{ JSON.stringify({ question: $json.body.question }) }}
 ```
 
 The expression retrieves the question from the incoming Webhook request and forwards it to FastAPI.
