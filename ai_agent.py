@@ -253,10 +253,6 @@ def generate_ai_response(prompt):
 
         message = response.choices[0].message
 
-        print("Groq finish reason:", response.choices[0].finish_reason)
-        print("Groq message content:", repr(message.content))
-        print("Groq tool calls:", message.tool_calls)
-
         if not message.tool_calls:
             return message.content, tool_results
 
