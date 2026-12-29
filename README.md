@@ -4,6 +4,24 @@ An AI-powered IT support assistant built with Python. It uses Retrieval-Augmente
 
 The project combines a semantic search system, an AI agent, a REST API, and an n8n automation workflow.
 
+## Demo
+
+Real response from the agent.
+
+**Question:** What should I check if my server returns HTTP 503?
+
+**Investigation Report – HTTP 503 Response**
+
+| Section | Content |
+|---------|---------|
+| **Confirmed facts** | • “HTTP 503 means the service is temporarily unavailable, often because of maintenance or overload.” (Source: IT support documentation search) |
+| **Unknowns** | • The specific cause of the 503 on the user’s server (e.g., resource exhaustion, scheduled maintenance, mis-configuration, upstream dependency failure). |
+| **Recommended checks** | 1. **Review server logs** for error messages or stack traces that occurred just before the 503 responses. <br>2. **Check resource utilization** (CPU, memory, disk I/O, network) to see if the server is overloaded. <br>3. **Verify scheduled maintenance windows** or automated tasks that might temporarily disable the service. <br>4. **Inspect load-balancer or reverse-proxy health checks** to ensure backend instances are healthy. <br>5. **Confirm upstream dependencies** (databases, external APIs) are reachable and not returning errors. <br>6. **Examine configuration files** for any recent changes that could trigger a 503 (e.g., rate-limiting, timeout settings). <br>7. **Test the service manually** (curl, Postman) to reproduce the error and capture response headers for further clues. |
+
+*All facts are directly supported by the documentation search. The recommended checks are suggestions based on common causes of HTTP 503 responses.*
+
+**Tool used:** `search_documentation` (1 call, 1 successful)
+
 ## Features
 
 - **Retrieval-Augmented Generation (RAG):** Semantic search using Sentence Transformers to retrieve relevant IT documentation.
@@ -51,9 +69,12 @@ The project combines a semantic search system, an AI agent, a REST API, and an n
 
 The n8n workflow connects external requests to the Python support agent:
 
-`Webhook → HTTP Request → Respond to Webhook`
+`Webhook → If → HTTP Request → Respond to Webhook`
+
+![n8n workflow with an empty-question check](docs/n8n-workflow.png)
 
 - **Webhook:** Receives an IT support question.
+- **If:** Checks whether the question is empty. If it is, the workflow returns `400` with `Question is required`, without calling the API.
 - **HTTP Request:** Sends the question to the FastAPI `/support` endpoint with API-key authentication.
 - **Respond to Webhook:** Returns the agent's response as JSON.
 
@@ -178,9 +199,9 @@ The project includes a published n8n Cloud workflow that connects external suppo
 
 ### Workflow Architecture
 
-The workflow contains three nodes:
+The workflow starts with a Webhook and checks the input before calling the API:
 
-`Webhook → HTTP Request → Respond to Webhook`
+`Webhook → If → HTTP Request → Respond to Webhook`
 
 ### 1. Webhook Node
 
@@ -207,7 +228,17 @@ https://YOUR-N8N-DOMAIN/webhook-test/it-support
 
 Use the production URL when the workflow is published.
 
-### 2. HTTP Request Node
+### 2. If Node
+
+Checks the question before the API is called.
+
+| Setting | Value |
+|---|---|
+| Condition | `{{ $json.body.question }}` is equal to an empty value |
+| True branch | Respond to Webhook node: JSON `{"error": "Question is required"}`, response code `400` |
+| False branch | HTTP Request node |
+
+### 3. HTTP Request Node
 
 Forwards the incoming question to the FastAPI application.
 
@@ -239,7 +270,7 @@ Set the JSON field to **Expression** mode and enter:
 
 The expression retrieves the question from the incoming Webhook request and forwards it to FastAPI.
 
-### 3. Respond to Webhook Node
+### 4. Respond to Webhook Node
 
 Returns the Python agent's response to the original HTTP request.
 
