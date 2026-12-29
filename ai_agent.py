@@ -113,10 +113,9 @@ def semantic_search(question, top_k=3, threshold=0.60):
 
 
 print("\nDocument embeddings generated!")
-print("Shape:", document_embeddings.shape)
 
 
-def search_documentation(question):
+def keyword_search(question):
     print("Searching technical documentation...")
 
     results = []
@@ -253,10 +252,6 @@ def generate_ai_response(prompt):
 
         message = response.choices[0].message
 
-        print("Groq finish reason:", response.choices[0].finish_reason)
-        print("Groq message content:", repr(message.content))
-        print("Groq tool calls:", message.tool_calls)
-
         if not message.tool_calls:
             return message.content, tool_results
 
@@ -267,17 +262,18 @@ def generate_ai_response(prompt):
 
             try:
                 tool_name = tool_call.function.name
+                cache_key = (tool_name, tool_call.function.arguments)
 
-                if tool_name in tool_cache:
-                    result = tool_cache[tool_name]
+                if cache_key in tool_cache:
+                    result = tool_cache[cache_key]
                     print("Reusing cached result:", tool_name)
 
-                elif tool_name == "keyword_search" and tool_cache.get("search_documentation"):
+                elif tool_name == "keyword_search" and any(r["tool"] == "search_documentation" and r["result"] for r in tool_results):
                     result = "Keyword fallback skipped: semantic search already found relevant documentation."
 
                 else:
                     result = execute_tool_call(tool_call)
-                    tool_cache[tool_name] = result
+                    tool_cache[cache_key] = result
 
                 tool_results.append({
                     "tool": tool_call.function.name,
@@ -420,7 +416,7 @@ def choose_next_action(observations):
 # Shared agent configuration
 tools = {
     "search_documentation": semantic_search,
-    "keyword_search": search_documentation,
+    "keyword_search": keyword_search,
     "check_api_status": check_api_status,
     "fetch_external_post": None
 }
@@ -518,12 +514,6 @@ if __name__ == "__main__":
 
     question = input("\nEnter your IT support question: ")
 
-
-    # Security test
-    test_action = "delete_database"
-
-    if test_action not in allowed_tools:
-        print("\nSECURITY TEST: Unauthorized tool blocked!")
 
     max_steps = 5 if MODEL_PROVIDER == "local" else 0
 
