@@ -18,3 +18,16 @@ def test_http_500_search():
 def test_unrelated_question_returns_no_results():
     results = semantic_search("How do I bake a chocolate cake?")
     assert results == []
+
+def test_no_documents_gives_fixed_answer(monkeypatch):
+    import ai_agent
+
+    def fake_model(prompt):
+        return "Here is a dinner recipe.", [{"tool": "search_documentation", "result": []}]
+
+    monkeypatch.setattr(ai_agent, "MODEL_PROVIDER", "cloud")
+    monkeypatch.setattr(ai_agent, "select_model", fake_model)
+
+    response = ai_agent.run_support_agent("What should I cook for dinner?")
+
+    assert response["answer"].startswith("I couldn't find this")
