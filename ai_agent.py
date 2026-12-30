@@ -92,7 +92,7 @@ knowledge_base = [
 
 document_embeddings = embedding_model.encode(knowledge_base)
 
-def semantic_search(question, top_k=3, threshold=0.60):
+def semantic_search(question, top_k=3, threshold=0.50):
 
     question_embedding = embedding_model.encode(question)
 
