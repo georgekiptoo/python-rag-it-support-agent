@@ -4,6 +4,22 @@ An AI-powered IT support assistant built with Python. It uses Retrieval-Augmente
 
 The project combines a semantic search system, an AI agent, a REST API, and an n8n automation workflow.
 
+## Why This Project
+
+Support staff lose time searching documents for the same problems. This assistant searches IT documentation and suggests what to check next, keeping confirmed facts separate from unknowns.
+
+## How It Fits Together
+
+```mermaid
+flowchart LR
+    U[User question] --> N[n8n webhook]
+    N --> A[FastAPI /support]
+    A --> G[AI agent with Groq]
+    G --> T[Documentation search tools]
+    T --> G
+    G --> R[Structured answer]
+```
+
 ## Demo
 
 Real response from the agent.
