@@ -447,6 +447,11 @@ def run_support_agent(question):
     if MODEL_PROVIDER == "cloud":
         prompt = build_agent_prompt(question)
         ai_answer, tool_results = select_model(prompt)
+        if all(not item["result"] for item in tool_results):
+            ai_answer = (
+                "I couldn't find this in the IT support documentation. "
+                "Please ask an IT-related question or add more details."
+            )
 
     elif MODEL_PROVIDER == "local":
         max_steps = 5
