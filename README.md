@@ -44,6 +44,7 @@ Real response from the agent.
 - **Keyword search:** Fallback search when semantic retrieval is insufficient.
 - **AI agent:** Uses Groq (GPT-OSS 20B) for tool selection and structured responses.
 - **Local LLM support:** Optional Qwen 2.5 model through Ollama.
+- **No-answer reply:** If the documentation search finds nothing, the agent returns a fixed message instead of the model's answer.
 - **Tool validation:** Allow-listed tools and input validation.
 - **Monitoring:** Tracks tool calls, successful and failed operations, and response metrics.
 - **REST API:** FastAPI endpoint for receiving IT support questions.
@@ -78,8 +79,22 @@ Real response from the agent.
 
 | Area tested | Test file | What it checks |
 |---|---|---|
-| Document search (4 tests) | `test_rag.py` | Finds the right document for HTTP 401, 404 and 500, and returns nothing for an unrelated question |
+| Document search and no-answer reply (5 tests) | `test_rag.py` | Finds the right document for HTTP 401, 404 and 500, returns nothing for an unrelated question, and gives a fixed reply when no document is found |
 | API key and input validation (3 tests) | `test_api.py` | A wrong API key returns `401`; an empty or spaces-only question returns `422` |
+
+## Search Evaluation
+
+`evaluate.py` checks whether the semantic search finds the right document for 10 IT questions and returns nothing for 2 unrelated ones.
+
+| Similarity threshold | Score |
+|---|---|
+| 0.60 | 6/12 |
+| 0.50 (current) | 10/12 |
+| 0.40 | 11/12 |
+
+The threshold was chosen using these same questions, so a larger, separate test set is still needed.
+
+Run it with `python3 evaluate.py`.
 
 ## Automation Workflow
 
@@ -364,7 +379,7 @@ A permanent cloud deployment would remove the dependency on a locally running ma
 - Deploy the API to a permanent cloud hosting environment.
 - Integrate a vector database.
 - Expand the IT support knowledge base.
-- Add automated response evaluation.
+- Extend the evaluation to check the answers, not only the search.
 - Improve monitoring and error handling.
 
 ## Author
