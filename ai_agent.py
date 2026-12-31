@@ -86,7 +86,17 @@ knowledge_base = [
     "HTTP 403 means the server understood the request but refuses access. Check user permissions.",
     "HTTP 503 means the service is temporarily unavailable, often because of maintenance or overload.",
     "If a domain name does not resolve, check the DNS settings and test the name with nslookup.",
-    "If a disk is full, check free space with df and find large folders with du."
+    "If a disk is full, check free space with df and find large folders with du.",
+    "If a user account is locked, check the failed login attempts, verify the user's identity and then unlock the account.",
+    "If a monitor shows no signal, check the power cable, the video cable and the selected input source.",
+    "If a laptop battery drains quickly, check the battery health, lower the screen brightness and close background programs.",
+    "If software will not install, check the free disk space, the system requirements and whether administrator rights are needed.",
+    "If emails are not being sent, check the internet connection, the outgoing mail server settings and the mailbox storage limit.",
+    "If a printer does not print, check that it is switched on, connected and has paper.",
+    "If a VPN will not connect, check the internet connection, the username and password, and the VPN server address.",
+    "If a computer is slow, check CPU and memory usage in the task manager and close programs that are not needed.",
+    "If Wi-Fi is connected but there is no internet, restart the router and check the IP address and DNS settings.",
+    "If an email looks suspicious, do not open its links or attachments, and report it to the IT team as possible phishing.",
 ]
 
 document_embeddings = embedding_model.encode(knowledge_base)
