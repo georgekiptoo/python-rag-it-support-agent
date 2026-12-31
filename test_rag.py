@@ -31,3 +31,8 @@ def test_no_documents_gives_fixed_answer(monkeypatch):
     response = ai_agent.run_support_agent("What should I cook for dinner?")
 
     assert response["answer"].startswith("I couldn't find this")
+
+def test_keyword_search_ignores_common_words():
+    from ai_agent import keyword_search
+
+    assert keyword_search("What is the capital of France?") == []

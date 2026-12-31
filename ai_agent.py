@@ -120,7 +120,7 @@ def keyword_search(question):
 
     results = []
 
-    stop_words = {"why", "is", "my", "a", "the", "in", "on", "and", "api"}
+    stop_words = {"why", "what", "how", "is", "are", "do", "does", "can", "i", "my", "it", "its", "a", "an", "the", "of", "to", "in", "on", "with", "and", "or", "if", "be", "not", "but", "find", "check", "api"}
     question_words = {
         word.strip(".,?!:;").lower()
         for word in question.split()
