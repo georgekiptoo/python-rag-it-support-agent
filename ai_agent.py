@@ -447,7 +447,7 @@ def run_support_agent(question):
     if MODEL_PROVIDER == "cloud":
         prompt = build_agent_prompt(question)
         ai_answer, tool_results = select_model(prompt)
-        if all(not item["result"] for item in tool_results):
+        if not any(item["result"] for item in tool_results if item["tool"] in ("search_documentation", "keyword_search")):
             ai_answer = (
                 "I couldn't find this in the IT support documentation. "
                 "Please ask an IT-related question or add more details."
