@@ -50,6 +50,7 @@ Real response from the agent.
 - **Monitoring:** Tracks tool calls, successful and failed operations, and response metrics.
 - **REST API:** FastAPI endpoint for receiving IT support questions.
 - **API authentication:** Protects the support endpoint using an API key.
+- **Error handling:** Returns a clear message when the Groq limit is reached or the service is unavailable.
 - **MCP integration:** Exposes documentation search and a GitHub status check through a Model Context Protocol server.
 - **Workflow automation:** Connects the support API to n8n Cloud using webhooks.
 
@@ -81,7 +82,7 @@ Real response from the agent.
 | Area tested | Test file | What it checks |
 |---|---|---|
 | Document search and no-answer reply (7 tests) | `test_rag.py` | Finds the right document for HTTP 401, 404 and 500, returns nothing for an unrelated question, and gives a fixed reply when no document is found |
-| API key and input validation (3 tests) | `test_api.py` | A wrong API key returns `401`; an empty or spaces-only question returns `422` |
+| API key and input validation (4 tests) | `test_api.py` | A wrong API key returns `401`; an empty or spaces-only question returns `422` |
 
 ## Search Evaluation
 

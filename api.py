@@ -1,6 +1,7 @@
 import os
 import secrets
 import logging
+from groq import APIError, RateLimitError
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Header
 from pydantic import BaseModel, Field
@@ -46,6 +47,17 @@ def receive_support_request(
         result = run_support_agent(request.question)
         return result
 
+    except RateLimitError:
+        raise HTTPException(
+            status_code=429,
+            detail="The AI service is busy. Please wait a minute and try again."
+        )
+    except APIError:
+        logging.exception("Groq request failed")
+        raise HTTPException(
+            status_code=502,
+            detail="The AI service is not available right now. Please try again later."
+        )
     except Exception:
         logging.exception("Error processing support request")
         raise HTTPException(
