@@ -217,7 +217,7 @@ docker exec it-support-container python -m pytest -v
 
 | Node | What it does | Main settings |
 |---|---|---|
-| Webhook | Receives the question | `POST`, path `it-support`, respond using the Respond to Webhook node |
+| Webhook | Receives the question | `POST`, path `it-support`, respond using the Respond to Webhook node, Header Auth (`X-Webhook-Key`) |
 | If | Stops empty questions | If `{{ $json.body.question }}` is empty, respond `400` with `{"error": "Question is required"}` |
 | HTTP Request | Calls the API | `POST https://YOUR-CLOUDFLARE-URL/support`, header `X-API-Key: YOUR_SUPPORT_API_KEY` |
 | Respond to Webhook | Returns the result | Respond with JSON `{{ $json }}` |
@@ -247,6 +247,7 @@ Put the tunnel URL, followed by `/support`, in the HTTP Request node and publish
 ```bash
 curl -X POST "https://YOUR-N8N-DOMAIN/webhook/it-support" \
 -H "Content-Type: application/json" \
+-H "X-Webhook-Key: YOUR_WEBHOOK_PASSWORD" \
 -d '{"question":"What should I check if my server returns HTTP 500?"}'
 ```
 
@@ -255,7 +256,7 @@ curl -X POST "https://YOUR-N8N-DOMAIN/webhook/it-support" \
 - The `/support` endpoint requires a valid API key.
 - Keys are loaded from environment variables, and `.env` is excluded from Git and Docker.
 - The agent can only call allow-listed tools.
-- The n8n webhook itself has no authentication yet, so keep its URL private.
+- The n8n webhook requires a password in the `X-Webhook-Key` header.
 
 ## Current Limitations
 
@@ -278,7 +279,6 @@ curl -X POST "https://YOUR-N8N-DOMAIN/webhook/it-support" \
 
 ## Future Improvements
 
-- Add authentication to the n8n webhook.
 - Deploy the API to permanent cloud hosting.
 - Save questions and answers in a database.
 - Add a vector database and more documents.
