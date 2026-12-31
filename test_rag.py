@@ -36,3 +36,21 @@ def test_keyword_search_ignores_common_words():
     from ai_agent import keyword_search
 
     assert keyword_search("What is the capital of France?") == []
+
+
+def test_answer_includes_sources(monkeypatch):
+    import ai_agent
+
+    document = "HTTP 503 means the service is temporarily unavailable."
+
+    def fake_model(prompt):
+        return "Check the server load.", [
+            {"tool": "search_documentation", "result": [document]},
+        ]
+
+    monkeypatch.setattr(ai_agent, "MODEL_PROVIDER", "cloud")
+    monkeypatch.setattr(ai_agent, "select_model", fake_model)
+
+    response = ai_agent.run_support_agent("What should I check for HTTP 503?")
+
+    assert response["sources"] == [document]

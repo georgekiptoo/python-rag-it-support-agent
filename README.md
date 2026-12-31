@@ -45,6 +45,7 @@ Real response from the agent.
 - **AI agent:** Uses Groq (GPT-OSS 20B) for tool selection and structured responses.
 - **Local LLM support:** Optional Qwen 2.5 model through Ollama.
 - **No-answer reply:** If the documentation search finds nothing, the agent returns a fixed message instead of the model's answer.
+- **Sources:** Each response lists the documents the search found.
 - **Tool validation:** Allow-listed tools and input validation.
 - **Monitoring:** Tracks tool calls, successful and failed operations, and response metrics.
 - **REST API:** FastAPI endpoint for receiving IT support questions.
@@ -79,7 +80,7 @@ Real response from the agent.
 
 | Area tested | Test file | What it checks |
 |---|---|---|
-| Document search and no-answer reply (6 tests) | `test_rag.py` | Finds the right document for HTTP 401, 404 and 500, returns nothing for an unrelated question, and gives a fixed reply when no document is found |
+| Document search and no-answer reply (7 tests) | `test_rag.py` | Finds the right document for HTTP 401, 404 and 500, returns nothing for an unrelated question, and gives a fixed reply when no document is found |
 | API key and input validation (3 tests) | `test_api.py` | A wrong API key returns `401`; an empty or spaces-only question returns `422` |
 
 ## Search Evaluation

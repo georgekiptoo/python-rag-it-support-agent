@@ -494,9 +494,18 @@ def run_support_agent(question):
 
         ai_answer = select_model(prompt)
 
+
+    sources = list(dict.fromkeys(
+        document
+        for item in tool_results
+        if item["tool"] in ("search_documentation", "keyword_search")
+        and isinstance(item["result"], list)
+        for document in item["result"]
+    ))
+
     return {
         "question": question,
-        "answer": ai_answer,
+        "answer": ai_answer, "sources": sources,
         "tool_results": tool_results,
         "observations": observations,
         "metrics": {
@@ -516,4 +525,5 @@ if __name__ == "__main__":
 
     print("\n--- IT SUPPORT REPORT ---")
     print(response["answer"])
+    print("\nSources:", response["sources"])
     print("\nMetrics:", response["metrics"])
