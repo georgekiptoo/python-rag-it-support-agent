@@ -374,6 +374,17 @@ A permanent cloud deployment would remove the dependency on a locally running ma
 - The project does not yet use a dedicated vector database.
 - Agent responses may include general troubleshooting suggestions beyond the retrieved documentation.
 
+## Problems and Solutions
+
+| Problem I had | How I solved it |
+|---|---|
+| My agent answered questions that had nothing to do with IT, like cooking. | I made the code return a fixed reply when no documentation is found. |
+| My backup search matched small words like "of", so it found the wrong documents. | I added more words to ignore and wrote a test for it. |
+| A system status message could stop my fixed reply from showing. | Now only the document searches and the GitHub status check count. |
+| I had the same agent code twice, for the terminal and for the API. | I made the terminal program use the same function as the API. |
+| When Groq failed, I only saw a general error message. | The API now gives a clear message for rate limits and other Groq errors. |
+| I could easily forget to run my tests. | I added GitHub Actions, which runs them on every pull request. |
+
 ## Future Improvements
 
 - Deploy the API to a permanent cloud hosting environment.
