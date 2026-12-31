@@ -9,12 +9,6 @@ with redirect_stdout(sys.stderr):
 
 mcp = MCPServer("IT Support Agent")
 
-def get_external_post(post_id: int) -> dict:
-    """Retrieve a sample post from an external API."""
-    url = f"https://jsonplaceholder.typicode.com/posts/{post_id}"
-    response = requests.get(url, timeout=10)
-    response.raise_for_status()
-    return response.json()
 
 
 @mcp.tool()
@@ -23,10 +17,16 @@ def search_documentation(question: str) -> list[str]:
     return semantic_search(question)
 
 @mcp.tool()
-def fetch_external_post(post_id: int) -> dict:
-    """Retrieve a post from an external API."""
-    return get_external_post(post_id)
-
+def check_github_status() -> str:
+    """Check whether GitHub's services are working."""
+    url = "https://www.githubstatus.com/api/v2/status.json"
+    try:
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
+        description = response.json()["status"]["description"]
+    except (requests.exceptions.RequestException, KeyError, ValueError):
+        return "GitHub status: could not be checked."
+    return f"GitHub status: {description}."
 
 @mcp.resource("docs://knowledge-base", mime_type="text/plain")
 def get_knowledge_base() -> str:

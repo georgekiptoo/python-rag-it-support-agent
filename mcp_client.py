@@ -16,8 +16,8 @@ async def main():
             print(f"Tool: {tool.name} - {tool.description}")
 
         result = await client.call_tool(
-            "fetch_external_post",
-            {"post_id": 1}
+            "check_github_status",
+            {}
         )
         print("\nExternal API response:")
         print(result)

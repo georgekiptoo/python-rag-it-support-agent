@@ -58,14 +58,13 @@ tool_definitions = [
         {
         "type": "function",
         "function": {
-            "name": "fetch_external_post",
-            "description": "Retrieve a sample post from an external API using its post ID.",
+            "name": "check_github_status",
+            "description": "Check whether GitHub services are working.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "post_id": {"type": "integer"}
                 },
-                "required": ["post_id"],
+                "required": [],
                 "additionalProperties": False
             }
         }
@@ -317,20 +316,11 @@ def execute_tool_call(tool_call):
     if tool_name not in allowed_tools:
         raise ValueError(f"Unauthorized tool: {tool_name}")
 
-    if tool_name not in tools and tool_name != "fetch_external_post":
+    if tool_name not in tools:
         raise ValueError(f"Unknown tool: {tool_name}")
 
     arguments = json.loads(tool_call.function.arguments)
 
-    if tool_name == "fetch_external_post":
-        post_id = arguments.get("post_id")
-
-        if not isinstance(post_id, int) or isinstance(post_id, bool):
-            raise ValueError("A valid integer post_id is required.")
-
-        return asyncio.run(
-            call_mcp_tool("fetch_external_post", {"post_id": post_id})
-    )
 
     if tool_name in ["search_documentation", "keyword_search"]:
         question = arguments.get("question")
@@ -413,19 +403,22 @@ def choose_next_action(observations):
 
     return "finish"
 
+def check_github_status():
+    return asyncio.run(call_mcp_tool("check_github_status", {}))
+
 # Shared agent configuration
 tools = {
     "search_documentation": semantic_search,
     "keyword_search": keyword_search,
     "check_api_status": check_api_status,
-    "fetch_external_post": None
+    "check_github_status": check_github_status
 }
 
 allowed_tools = [
     "search_documentation",
     "keyword_search",
     "check_api_status",
-    "fetch_external_post"
+    "check_github_status"
 ]
 
 # Initialize monitoring counters
@@ -447,7 +440,7 @@ def run_support_agent(question):
     if MODEL_PROVIDER == "cloud":
         prompt = build_agent_prompt(question)
         ai_answer, tool_results = select_model(prompt)
-        if not any(item["result"] for item in tool_results if item["tool"] in ("search_documentation", "keyword_search")):
+        if not any(item["result"] for item in tool_results if item["tool"] in ("search_documentation", "keyword_search", "check_github_status")):
             ai_answer = (
                 "I couldn't find this in the IT support documentation. "
                 "Please ask an IT-related question or add more details."
