@@ -39,3 +39,24 @@ def test_spaces_only_question_is_rejected(monkeypatch):
     )
 
     assert response.status_code == 422
+
+
+def test_rate_limit_gives_clear_message(monkeypatch):
+    import groq
+    import httpx
+
+    def busy_agent(question):
+        request = httpx.Request("POST", "https://api.groq.com")
+        response = httpx.Response(429, request=request)
+        raise groq.RateLimitError("Rate limit", response=response, body=None)
+
+    monkeypatch.setattr(api, "API_KEY", "test-key")
+    monkeypatch.setattr(api, "run_support_agent", busy_agent)
+
+    response = client.post(
+        "/support",
+        headers={"X-API-Key": "test-key"},
+        json={"question": "What is HTTP 500?"},
+    )
+
+    assert response.status_code == 429
