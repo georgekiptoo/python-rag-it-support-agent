@@ -49,7 +49,7 @@ Real response from the agent.
 - **Monitoring:** Tracks tool calls, successful and failed operations, and response metrics.
 - **REST API:** FastAPI endpoint for receiving IT support questions.
 - **API authentication:** Protects the support endpoint using an API key.
-- **MCP integration:** Exposes selected agent capabilities through a Model Context Protocol server.
+- **MCP integration:** Exposes documentation search and a GitHub status check through a Model Context Protocol server.
 - **Workflow automation:** Connects the support API to n8n Cloud using webhooks.
 
 ## Technologies
