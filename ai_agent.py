@@ -513,100 +513,14 @@ def run_support_agent(question):
         }
     }
 
+
 if __name__ == "__main__":
+    from dotenv import load_dotenv
 
-    observations = {}
-
+    load_dotenv()
     question = input("\nEnter your IT support question: ")
+    response = run_support_agent(question)
 
-
-    max_steps = 5 if MODEL_PROVIDER == "local" else 0
-
-    # Agent execution loop
-    for step in range(max_steps):
-
-        action = choose_next_action(observations)
-
-        if action == "finish":
-            print("\nInvestigation complete!")
-            break
-
-        print("\nAgent action:", action)
-
-        if action not in allowed_tools:
-            print("SECURITY ALERT: Unauthorized tool blocked!")
-            break
-
-        total_tool_calls += 1
-
-        try:
-            if action in ["search_documentation", "keyword_search"]:
-                result = tools[action](question)
-            else:
-                result = tools[action]()
-            successful_calls += 1
-
-        except Exception as error:
-            failed_calls += 1
-            print("Tool execution failed:", error)
-            break
-
-        if action == "search_documentation":
-           observations["documentation"] = result
-
-        elif action == "keyword_search":
-            observations["keyword_results"] = result
-
-            if result:
-                observations["documentation"] = result
-
-        elif action == "check_api_status":
-            observations["api_status"] = result
-
-    # Final findings
-    print("\nFINAL FINDINGS")
-    print(observations)
-
-    def generate_user_response(observations):
-
-        if MODEL_PROVIDER == "cloud":
-            prompt = build_agent_prompt(question)
-        else:
-            prompt = build_prompt(question, observations["documentation"])
-            prompt += f"\nAdditional findings:\n{observations['api_status']}"
-
-        if MODEL_PROVIDER == "cloud":
-            ai_answer, tool_results = select_model(prompt)
-        else:
-            ai_answer = select_model(prompt)
-            tool_results = []
-
-        print("\n--- IT SUPPORT REPORT ---")
-
-        print("\nProblem:")
-        print(question)
-
-        if MODEL_PROVIDER == "cloud":
-            for item in tool_results:
-                print("\nTool:", item["tool"])
-                print("Result:", item["result"])
-        else:
-            print(observations["documentation"])
-            print(observations["api_status"])
-
-        print("\nAI-generated diagnosis and recommendations:")
-        print(ai_answer)
-
-        print("\nPerformance Metrics:")
-
-        for provider, elapsed in model_metrics.items():
-            print(f"{provider} response time: {elapsed:.2f} seconds")
-
-
-    generate_user_response(observations)
-
-    # Monitoring report
-    print("\n--- AGENT MONITORING REPORT ---")
-    print("Total tool calls:", total_tool_calls)
-    print("Successful calls:", successful_calls)
-    print("Failed calls:", failed_calls)
+    print("\n--- IT SUPPORT REPORT ---")
+    print(response["answer"])
+    print("\nMetrics:", response["metrics"])
