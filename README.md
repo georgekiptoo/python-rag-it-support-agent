@@ -131,8 +131,6 @@ GROQ_API_KEY=your_groq_api_key
 SUPPORT_API_KEY=your_secure_api_key
 ```
 The FastAPI application and `ai_agent.py` load these variables automatically.
-When running `ai_agent.py` directly, export the required variables
-in your terminal first.
 
 Do not commit `.env` or expose API keys publicly.
 
