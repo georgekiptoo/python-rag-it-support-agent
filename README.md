@@ -79,7 +79,7 @@ Real response from the agent.
 
 | Area tested | Test file | What it checks |
 |---|---|---|
-| Document search and no-answer reply (5 tests) | `test_rag.py` | Finds the right document for HTTP 401, 404 and 500, returns nothing for an unrelated question, and gives a fixed reply when no document is found |
+| Document search and no-answer reply (6 tests) | `test_rag.py` | Finds the right document for HTTP 401, 404 and 500, returns nothing for an unrelated question, and gives a fixed reply when no document is found |
 | API key and input validation (3 tests) | `test_api.py` | A wrong API key returns `401`; an empty or spaces-only question returns `422` |
 
 ## Search Evaluation
@@ -130,7 +130,7 @@ For the FastAPI application, create a `.env` file in the project root:
 GROQ_API_KEY=your_groq_api_key
 SUPPORT_API_KEY=your_secure_api_key
 ```
-The FastAPI application loads these variables automatically.
+The FastAPI application and `ai_agent.py` load these variables automatically.
 When running `ai_agent.py` directly, export the required variables
 in your terminal first.
 
