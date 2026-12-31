@@ -14,6 +14,14 @@ tests = [
     ("My drive has no free space left.", 9),
     ("What should I cook for dinner?", None),
     ("Who won the football match yesterday?", None),
+    ("Nothing comes out when I try to print.", 15),
+    ("I cannot connect to the company network from home.", 16),
+    ("My PC takes forever to open programs.", 17),
+    ("My wireless is on but no websites load.", 18),
+    ("I received a strange message asking me to click a link.", 19),
+    ("What is the capital of France?", None),
+    ("How can I learn to play the guitar?", None),
+    ("Which phone has the best camera?", None),
 ]
 
 correct = 0

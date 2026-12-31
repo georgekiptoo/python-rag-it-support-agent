@@ -85,15 +85,15 @@ Real response from the agent.
 
 ## Search Evaluation
 
-`evaluate.py` checks whether the semantic search finds the right document for 10 IT questions and returns nothing for 2 unrelated ones.
+`evaluate.py` checks whether the semantic search finds the right document for 15 IT questions and returns nothing for 5 unrelated ones.
 
 | Similarity threshold | Score |
 |---|---|
-| 0.60 | 6/12 |
-| 0.50 (current) | 10/12 |
-| 0.40 | 11/12 |
+| 0.60 | 11/20 |
+| 0.50 (current) | 16/20 |
+| 0.40 | 18/20 |
 
-The threshold was chosen using these same questions, so a larger, separate test set is still needed.
+The threshold is kept at 0.50 as the stricter setting, although 0.40 scored higher on these questions. The test set is small and was also used to choose the threshold, so a separate test set is still needed.
 
 Run it with `python3 evaluate.py`.
 
