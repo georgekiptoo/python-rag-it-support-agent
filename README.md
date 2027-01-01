@@ -82,13 +82,13 @@ GitHub Actions runs the tests on every pull request and every push to `main`.
 
 ## Search Evaluation
 
-`evaluate.py` checks whether the semantic search finds the right document for 15 IT questions and returns nothing for 5 unrelated ones.
+`evaluate.py` checks whether the semantic search finds the right document for 20 IT questions and returns nothing for 5 unrelated ones.
 
 | Similarity threshold | Score |
 |---|---|
-| 0.60 | 11/20 |
-| 0.50 (current) | 16/20 |
-| 0.40 | 18/20 |
+| 0.60 | 12/25 |
+| 0.50 (current) | 19/25 |
+| 0.40 | 23/25 |
 
 The threshold is kept at 0.50 as the stricter setting, although 0.40 scored higher on these questions. The test set is small and was also used to choose the threshold, so a separate test set is still needed.
 
